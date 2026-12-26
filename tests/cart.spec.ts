@@ -155,7 +155,9 @@ test("keyboard focus stays on Run during and after failed checks", async ({
   await expect(run).toBeFocused();
   await expect(
     page.locator("details summary").filter({ hasText: /^Fail ·/ }).first(),
-  ).toContainText(/· Step \d+ · [a-zA-Z0-9_.]+$/);
+  ).toHaveText(
+    "Fail · Two notebooks · Step 3 · cart.notebook (actual: 0, expected: 2)",
+  );
 });
 
 test("reviewer shows the first differing field on failed evidence", async ({
@@ -166,5 +168,46 @@ test("reviewer shows the first differing field on failed evidence", async ({
   await waitForEvidence(page);
   await expect(
     page.locator("details summary").filter({ hasText: /^Fail ·/ }).first(),
-  ).toContainText(/· Step \d+ · [a-zA-Z0-9_.]+$/);
+  ).toHaveText(
+    "Fail · Two notebooks · Step 3 · cart.notebook (actual: 1, expected: 2)",
+  );
+});
+
+test("reviewer filtered single-case run shows the exact differing field and values", async ({
+  page,
+}) => {
+  await page.goto(cart + "reviewer");
+  await page.getByLabel("Test case").selectOption("mixed");
+  await button(page, "Run evidence").click();
+  await waitForEvidence(page);
+  await expect(page.locator("details summary")).toHaveCount(1);
+  await expect(page.locator("details summary").first()).toHaveText(
+    "Fail · Both products and repeated reload · Step 4 · cart.pencil (actual: 0, expected: 2)",
+  );
+});
+
+test("coupon lab developer shows the exact differing field and values", async ({
+  page,
+}) => {
+  await page.goto("/#/lab/coupon-boundary/developer");
+  await button(page, "Run checks").click();
+  await expect(page.getByText(/Some checks failed/)).toBeVisible();
+  await expect(
+    page.locator("details summary").filter({ hasText: /^Fail ·/ }).first(),
+  ).toHaveText(
+    "Fail · Exactly ₹500 · Step 3 · discount (actual: 0, expected: 5000)",
+  );
+});
+
+test("search lab developer shows the exact differing field and values", async ({
+  page,
+}) => {
+  await page.goto("/#/lab/stale-search/developer");
+  await button(page, "Run checks").click();
+  await expect(page.getByText(/Some checks failed/)).toBeVisible();
+  await expect(
+    page.locator("details summary").filter({ hasText: /^Fail ·/ }).first(),
+  ).toHaveText(
+    'Fail · Newest response first · Step 4 · results.0 (actual: "ca #1", expected: "cat #2")',
+  );
 });

@@ -2,7 +2,7 @@
 import { expect, test } from "vitest";
 import { cart } from "../content";
 import { execute } from "../runner/engine";
-import { firstDiff, suite } from "./roles";
+import { firstDiff, formatAtPath, formatDiffValue, suite } from "./roles";
 
 test("suite stops immediately when execution is aborted", async () => {
   const controller = new AbortController();
@@ -93,4 +93,20 @@ test("suite omits diff for passing cases and reports the first failing step diff
   expect(multi[0].passed).toBe(false);
   expect(multi[0].step).toBe(1);
   expect(multi[0].diff).toBe("cart.notebook");
+});
+
+test("formatDiffValue and formatAtPath distinguish zero, empty string, null, missing, and nested values", () => {
+  expect(formatDiffValue(0)).toBe("0");
+  expect(formatDiffValue("")).toBe('""');
+  expect(formatDiffValue(null)).toBe("null");
+  expect(formatDiffValue(undefined, true)).toBe("missing");
+  expect(formatAtPath({ count: 0 }, "count")).toBe("0");
+  expect(formatAtPath({ code: "" }, "code")).toBe('""');
+  expect(formatAtPath({ latest: null }, "latest")).toBe("null");
+  expect(formatAtPath({ a: 1 }, "b")).toBe("missing");
+  expect(formatAtPath({ results: ["ca #1"] }, "results.0")).toBe('"ca #1"');
+  expect(formatAtPath({ results: [] }, "results.0")).toBe("missing");
+  expect(formatAtPath({ nested: { x: 1, y: [2, 3] } }, "nested")).toBe(
+    '{"x":1,"y":[2,3]}',
+  );
 });

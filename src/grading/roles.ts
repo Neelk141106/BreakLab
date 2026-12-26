@@ -161,6 +161,27 @@ export function firstDiff(
   return null;
 }
 
+export function formatDiffValue(value: unknown, missing = false): string {
+  if (missing) return "missing";
+  if (value === undefined) return "undefined";
+  return JSON.stringify(value) ?? String(value);
+}
+
+export function formatAtPath(state: State, path: string): string {
+  let current: unknown = state;
+  for (const key of path.split(".")) {
+    if (
+      !current ||
+      typeof current !== "object" ||
+      !Object.hasOwn(current, key)
+    ) {
+      return formatDiffValue(undefined, true);
+    }
+    current = (current as Record<string, unknown>)[key];
+  }
+  return formatDiffValue(current);
+}
+
 export type CaseResult = {
   id: string;
   title: string;
