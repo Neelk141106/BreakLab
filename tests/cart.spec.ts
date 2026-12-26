@@ -153,4 +153,18 @@ test("keyboard focus stays on Run during and after failed checks", async ({
   await expect(run).toBeFocused();
   await expect(page.getByText(/Some checks failed/)).toBeVisible();
   await expect(run).toBeFocused();
+  await expect(
+    page.locator("details summary").filter({ hasText: /^Fail ·/ }).first(),
+  ).toContainText(/· Step \d+ · [a-zA-Z0-9_.]+$/);
+});
+
+test("reviewer shows the first differing field on failed evidence", async ({
+  page,
+}) => {
+  await page.goto(cart + "reviewer");
+  await button(page, "Run evidence").click();
+  await waitForEvidence(page);
+  await expect(
+    page.locator("details summary").filter({ hasText: /^Fail ·/ }).first(),
+  ).toContainText(/· Step \d+ · [a-zA-Z0-9_.]+$/);
 });

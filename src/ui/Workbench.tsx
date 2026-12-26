@@ -696,6 +696,7 @@ function Results({ cases, stale }: { cases: CaseResult[]; stale?: boolean }) {
         <details key={c.id}>
           <summary>
             {c.passed ? "Pass" : "Fail"} · {c.title} · Step {c.step}
+            {!c.passed && c.diff ? ` · ${c.diff}` : ""}
           </summary>
           <pre>
             Actual{"\n"}
