@@ -179,6 +179,7 @@ test("returns no controls after reaching the 20-action limit", () => {
     { label: "Search cat", action: { type: "search", query: "cat", id: 20 } },
   ]);
   const twenty = [...nineteen, { type: "search", query: "ca", id: 20 }];
+  expect(() => validateActions(lab, twenty)).not.toThrow();
   expect(controls(lab, twenty)).toEqual([]);
   const twentyOne = [...twenty, { type: "search", query: "ca", id: 21 }];
   expect(() => validateActions(lab, twentyOne)).toThrow(
