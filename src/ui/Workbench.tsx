@@ -15,6 +15,7 @@ import {
   checkTest,
   suite,
   review,
+  formatAtPath,
   type CaseResult,
 } from "../grading/roles";
 import type { Action, State } from "../runner/engine";
@@ -696,6 +697,9 @@ function Results({ cases, stale }: { cases: CaseResult[]; stale?: boolean }) {
         <details key={c.id}>
           <summary>
             {c.passed ? "Pass" : "Fail"} · {c.title} · Step {c.step}
+            {!c.passed && c.diff
+              ? ` · ${c.diff} (actual: ${formatAtPath(c.actual, c.diff)}, expected: ${formatAtPath(c.expected, c.diff)})`
+              : ""}
           </summary>
           <pre>
             Actual{"\n"}
