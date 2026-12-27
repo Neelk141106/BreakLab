@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { audit } from "../grading";
+import type { State } from "../runner/engine";
 import {
   catalog,
   cart,
@@ -96,16 +97,93 @@ test("repeated searches generate separate delivery controls", () => {
   const lab = validateLab(
     structuredClone(catalog.find((l) => l.view.kind === "search")!),
   );
+  expect(controls(lab, []).filter((c) => c.action.type === "search")).toEqual([
+    { label: "Search ca", action: { type: "search", query: "ca", id: 1 } },
+    { label: "Search cat", action: { type: "search", query: "cat", id: 1 } },
+  ]);
   const trace = [
     { type: "search", query: "ca", id: 1 },
     { type: "search", query: "ca", id: 2 },
   ];
+  expect(
+    controls(lab, trace.slice(0, 1)).filter((c) => c.action.type === "search"),
+  ).toEqual([
+    { label: "Search ca", action: { type: "search", query: "ca", id: 2 } },
+    { label: "Search cat", action: { type: "search", query: "cat", id: 2 } },
+  ]);
   expect(
     controls(lab, trace).filter((c) => c.action.type === "deliver"),
   ).toEqual([
     { label: "Deliver ca #1", action: { type: "deliver", id: 1 } },
     { label: "Deliver ca #2", action: { type: "deliver", id: 2 } },
   ]);
+});
+
+test("rejects unknown or unoffered search delivery IDs", () => {
+  const lab = validateLab(
+    structuredClone(catalog.find((l) => l.view.kind === "search")!),
+  );
+  expect(() => validateActions(lab, [{ type: "deliver", id: 1 }])).toThrow(
+    /^Invalid event 1$/,
+  );
+  expect(() =>
+    validateActions(lab, [
+      { type: "search", query: "ca", id: 1 },
+      { type: "deliver", id: 2 },
+    ]),
+  ).toThrow(/^Invalid event 2$/);
+});
+
+test("rejects delivering the same search ID twice", () => {
+  const lab = validateLab(
+    structuredClone(catalog.find((l) => l.view.kind === "search")!),
+  );
+  expect(() =>
+    validateActions(lab, [
+      { type: "search", query: "ca", id: 1 },
+      { type: "deliver", id: 1 },
+      { type: "deliver", id: 1 },
+    ]),
+  ).toThrow(/^Invalid event 3$/);
+});
+
+test("keeps pending search deliveries valid after clear", () => {
+  const lab = validateLab(
+    structuredClone(catalog.find((l) => l.view.kind === "search")!),
+  );
+  const trace: State[] = [
+    { type: "search", query: "ca", id: 1 },
+    { type: "clear" },
+  ];
+  expect(
+    controls(lab, trace).filter((c) => c.action.type === "deliver"),
+  ).toEqual([{ label: "Deliver ca #1", action: { type: "deliver", id: 1 } }]);
+  expect(() =>
+    validateActions(lab, [...trace, { type: "deliver", id: 1 }]),
+  ).not.toThrow();
+});
+
+test("returns no controls after reaching the 20-action limit", () => {
+  const lab = validateLab(
+    structuredClone(catalog.find((l) => l.view.kind === "search")!),
+  );
+  const nineteen = Array.from({ length: 19 }, (_, i) => ({
+    type: "search",
+    query: "ca",
+    id: i + 1,
+  }));
+  expect(
+    controls(lab, nineteen).filter((c) => c.action.type === "search"),
+  ).toEqual([
+    { label: "Search ca", action: { type: "search", query: "ca", id: 20 } },
+    { label: "Search cat", action: { type: "search", query: "cat", id: 20 } },
+  ]);
+  const twenty = [...nineteen, { type: "search", query: "ca", id: 20 }];
+  expect(controls(lab, twenty)).toEqual([]);
+  const twentyOne = [...twenty, { type: "search", query: "ca", id: 21 }];
+  expect(() => validateActions(lab, twentyOne)).toThrow(
+    /^Invalid trace length$/,
+  );
 });
 
 test("invalid author data fails closed", () => {
