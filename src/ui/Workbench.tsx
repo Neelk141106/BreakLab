@@ -90,6 +90,19 @@ export function Workbench({
     [expectedFocusTick, setExpectedFocusTick] = useState(0);
   const expectedInputRef = useRef<HTMLInputElement>(null);
   const expectedErrorId = useId();
+  const [storageNotice, setStorageNotice] = useState<string>();
+  const announcedSessionOnly = useRef(false);
+  useEffect(() => {
+    if (status === "session-only") {
+      if (!announcedSessionOnly.current) {
+        announcedSessionOnly.current = true;
+        setStorageNotice("Session only · Storage unavailable");
+      }
+    } else if (status === "saved") {
+      announcedSessionOnly.current = false;
+      setStorageNotice(undefined);
+    }
+  }, [status]);
   const trace = p.traces[role],
     hints = p.hints[role],
     remaining = next(p);
@@ -576,7 +589,7 @@ export function Workbench({
               </div>
             </form>
 
-            <div role="status">
+            <div role="status" aria-atomic="false">
               {busy
                 ? "Running JavaScript in isolation…"
                 : outcome && (
@@ -587,6 +600,7 @@ export function Workbench({
                       {outcome.message}
                     </p>
                   )}
+              {storageNotice && <p>{storageNotice}</p>}
             </div>
             {busy && (
               <button
