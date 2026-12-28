@@ -10,6 +10,7 @@ import {
   validateActions,
   validateLab,
   validateState,
+  type Lab,
 } from "./index";
 
 test("discovered cart restores two copies and exposes the seeded patch", () => {
@@ -294,6 +295,69 @@ test("invalid author data fails closed", () => {
     },
   ])
     expect(() => validateLab(lab)).toThrow();
+});
+test.each<[string, (lab: Lab) => void, string]>([
+  [
+    "duplicate visible field paths",
+    (lab) => {
+      lab.view.fields[1].path = lab.view.fields[0].path;
+    },
+    "Duplicate ID or field",
+  ],
+  [
+    "duplicate target fields",
+    (lab) => {
+      lab.target.fields = [lab.target.fields[0], lab.target.fields[0]];
+    },
+    "Duplicate ID or field",
+  ],
+  [
+    "unknown target action",
+    (lab) => {
+      lab.target.action = "launch";
+    },
+    "Unknown target",
+  ],
+  [
+    "missing failing example",
+    (lab) => {
+      lab.example = "missing";
+    },
+    "Missing example",
+  ],
+  [
+    "missing passing control",
+    (lab) => {
+      for (const fixture of lab.fixtures) {
+        if (fixture.outcomes.original === "pass") {
+          fixture.outcomes.original = {
+            step: 1,
+            path: "cart.notebook",
+            value: 0,
+          };
+        }
+      }
+    },
+    "Missing control",
+  ],
+  [
+    "duplicate reason IDs",
+    (lab) => {
+      lab.reasons[1].id = lab.reasons[0].id;
+    },
+    "Duplicate ID or field",
+  ],
+  [
+    "duplicate candidate IDs",
+    (lab) => {
+      lab.candidates.push(structuredClone(lab.candidates[0]));
+    },
+    "Duplicate ID or field",
+  ],
+])("rejects lab validation invariant: %s", (_, mutate, expected) => {
+  const lab = structuredClone(cart);
+  mutate(lab);
+  expect(() => validateLab(lab)).toThrow(new RegExp(`^${expected}$`));
 });
 test("a mismatch elsewhere or at another step cannot prove a counterexample", async () => {
   for (const override of [{ step: 2 }, { value: 0 }, { path: "cart.pencil" }]) {
