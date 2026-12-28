@@ -300,7 +300,7 @@ test.each<[string, (lab: Lab) => void, string]>([
   [
     "duplicate visible field paths",
     (lab) => {
-      lab.view.fields[1].path = lab.view.fields[0].path;
+      lab.view.fields.push(structuredClone(lab.view.fields[0]));
     },
     "Duplicate ID or field",
   ],
