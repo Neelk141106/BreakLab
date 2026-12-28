@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { audit } from "../grading";
-import type { State } from "../runner/engine";
+import { execute, type State } from "../runner/engine";
 import {
   catalog,
   cart,
@@ -29,6 +29,34 @@ test("discovered cart restores two copies and exposes the seeded patch", () => {
 for (const lab of catalog) {
   test(`audit lab ${lab.id}`, async () => {
     await audit(lab);
+  });
+}
+for (const lab of catalog) {
+  test(`replays ${lab.id} deterministically across all fixtures and variants`, async () => {
+    const variants = [
+      { id: "reference", source: lab.reference },
+      { id: "original", source: lab.original },
+      ...lab.candidates,
+    ];
+    for (const fixture of lab.fixtures) {
+      for (const variant of variants) {
+        const where = [lab.id, fixture.id, variant.id].join("/");
+        const first = await execute(
+          variant.source,
+          lab.view.initial,
+          fixture.actions,
+        );
+        const replay = await execute(
+          variant.source,
+          structuredClone(lab.view.initial),
+          structuredClone(fixture.actions),
+        );
+        expect(first, `${where} snapshot count`).toHaveLength(
+          fixture.actions.length,
+        );
+        expect(replay, `${where} deterministic replay`).toEqual(first);
+      }
+    }
   });
 }
 const credit = {
