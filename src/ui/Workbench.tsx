@@ -1,4 +1,12 @@
-import { lazy, Suspense, useEffect, useState, useLayoutEffect } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -19,6 +27,7 @@ import {
   diagnose,
   replay,
   checkTest,
+  hasInvalidExpected,
   suite,
   review,
   formatAtPath,
@@ -77,6 +86,10 @@ export function Workbench({
   const [outcome, setOutcome] = useState<Verdict>(),
     [fixture, setFixture] = useState("");
   const [retry, setRetry] = useState<() => void>();
+  const [expectedInvalid, setExpectedInvalid] = useState(false),
+    [expectedFocusTick, setExpectedFocusTick] = useState(0);
+  const expectedInputRef = useRef<HTMLInputElement>(null);
+  const expectedErrorId = useId();
   const trace = p.traces[role],
     hints = p.hints[role],
     remaining = next(p);
@@ -91,6 +104,7 @@ export function Workbench({
   function clear() {
     setOutcome(undefined);
     setRetry(undefined);
+    setExpectedInvalid(false);
   }
   function edit(change: Partial<Progress>) {
     clear();
@@ -150,6 +164,9 @@ export function Workbench({
     // Reconstructing a saved preview must not send a second cross-tab edit.
     if (trace.length) void play(trace, false, patch, true);
   }, []);
+  useEffect(() => {
+    if (expectedInvalid) expectedInputRef.current?.focus();
+  }, [expectedInvalid, expectedFocusTick]);
   function changeSource(value: string) {
     if (!fitsSource(value))
       return report("Draft exceeds the 16 KiB limit. Shorten your change.");
@@ -228,7 +245,15 @@ export function Workbench({
               : { earned: { ...p.earned, detective: true } }
             : {},
       );
-      if (verdict) finish(verdict);
+      if (verdict) {
+        if (isTest && !verdict.passed && hasInvalidExpected(lab, p.test)) {
+          setExpectedInvalid(true);
+          setExpectedFocusTick((n) => n + 1);
+        } else {
+          setExpectedInvalid(false);
+        }
+        finish(verdict);
+      }
     });
   }
   function runSuite() {
@@ -405,6 +430,9 @@ export function Workbench({
                   edit={(test) => edit({ test })}
                   copy={trace.length ? trace : p.traces.detective}
                   example={example}
+                  expectedInputRef={expectedInputRef}
+                  expectedInvalid={expectedInvalid}
+                  expectedErrorId={expectedErrorId}
                 />
               )}
               {isReview && (
@@ -552,7 +580,10 @@ export function Workbench({
               {busy
                 ? "Running JavaScript in isolation…"
                 : outcome && (
-                    <p className={outcome.passed ? s.pass : s.error}>
+                    <p
+                      id={expectedInvalid ? expectedErrorId : undefined}
+                      className={outcome.passed ? s.pass : s.error}
+                    >
                       {outcome.message}
                     </p>
                   )}
