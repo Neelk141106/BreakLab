@@ -405,21 +405,71 @@ test("announces session-only storage fallback once without blocking edits", asyn
     Storage.prototype.setItem = () => {
       throw new DOMException("Storage unavailable", "QuotaExceededError");
     };
+    const log: string[] = [];
+    (window as unknown as { __statusAdditions: string[] }).__statusAdditions =
+      log;
+    const observeStatus = (el: Element) => {
+      const mo = new MutationObserver((records) => {
+        for (const r of records) {
+          if (r.type === "childList") {
+            for (const node of r.addedNodes) {
+              const text = node.textContent?.trim();
+              if (text) log.push(text);
+            }
+          } else if (r.type === "characterData") {
+            const text = r.target.textContent?.trim();
+            if (text) log.push(text);
+          }
+        }
+      });
+      mo.observe(el, { childList: true, characterData: true, subtree: true });
+    };
+    const docObserver = new MutationObserver(() => {
+      const el = document.querySelector('[role="status"]');
+      if (el) {
+        observeStatus(el);
+        docObserver.disconnect();
+      }
+    });
+    docObserver.observe(document, { childList: true, subtree: true });
   });
+
   await page.goto(cart + "detective");
   const status = page.getByRole("status");
   await expect(status).toHaveCount(1);
+  await expect(status).toHaveAttribute("aria-atomic", "false");
   await expect(status).toHaveText("Session only · Storage unavailable");
   await expect(
     page.getByText("Session only · Storage unavailable").first(),
   ).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
 
-  // Edits remain functional in session memory and do not duplicate the announcement.
+  // Edits remain functional in session memory and do not re-announce the warning.
   await button(page, "Add notebook").click();
   await expect(
     page.getByRole("heading", { name: "Evidence · 1 event" }),
   ).toBeVisible();
+
+  // Trigger a subsequent verdict/status update while storage remains unavailable.
+  await page.getByLabel("First unexpected event").selectOption("1");
+  await page.getByLabel("Likely cause").selectOption("add");
+  await button(page, "Check diagnosis").click();
+  await expect(status).toContainText("Reproduce the reported symptom first.");
+  await expect(status).toContainText("Session only · Storage unavailable");
   await expect(status).toHaveCount(1);
-  await expect(status).toHaveText("Session only · Storage unavailable");
+  await expect(
+    page.getByText("Session only · Storage unavailable").first(),
+  ).toBeVisible();
+
+  const additions = await page.evaluate(
+    () =>
+      (window as unknown as { __statusAdditions: string[] }).__statusAdditions,
+  );
+  const warningAdditions = additions.filter((t) =>
+    t.includes("Session only · Storage unavailable"),
+  );
+  expect(warningAdditions).toHaveLength(1);
+  expect(
+    additions.some((t) => t.includes("Reproduce the reported symptom first.")),
+  ).toBe(true);
 });
