@@ -397,3 +397,29 @@ test("a hint does not cancel a running check and works when idle", async ({
   await expect(button(page, "Hint 2 of 3")).toBeVisible();
   await expect(status).toContainText("Some checks failed.");
 });
+
+test("announces session-only storage fallback once without blocking edits", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("Storage unavailable", "QuotaExceededError");
+    };
+  });
+  await page.goto(cart + "detective");
+  const status = page.getByRole("status");
+  await expect(status).toHaveCount(1);
+  await expect(status).toHaveText("Session only · Storage unavailable");
+  await expect(
+    page.getByText("Session only · Storage unavailable").first(),
+  ).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
+  // Edits remain functional in session memory and do not duplicate the announcement.
+  await button(page, "Add notebook").click();
+  await expect(
+    page.getByRole("heading", { name: "Evidence · 1 event" }),
+  ).toBeVisible();
+  await expect(status).toHaveCount(1);
+  await expect(status).toHaveText("Session only · Storage unavailable");
+});
